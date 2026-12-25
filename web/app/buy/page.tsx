@@ -1,2 +1,2 @@
-import FlowForm from "@/components/FlowForm";
-export default function BuyPage() { return <FlowForm kind="buy" />; }
+import { redirect } from "next/navigation";
+export default function BuyPage() { redirect("/app?tab=cover"); }

@@ -1,2 +1,2 @@
-import FlowForm from "@/components/FlowForm";
-export default function UnderwritePage() { return <FlowForm kind="underwrite" />; }
+import { redirect } from "next/navigation";
+export default function UnderwritePage() { redirect("/app?tab=underwrite"); }

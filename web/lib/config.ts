@@ -4,7 +4,7 @@ export const RPC_URL = "https://bsc-testnet-dataseed.bnbchain.org";
 export const EXPLORER = "https://testnet.bscscan.com";
 
 /**
- * Judge instance on BSC testnet, deployed 25 Dec 2026, epoch Open and seeded
+ * Live instance on BSC testnet, deployed 25 Dec 2026, epoch Open and seeded
  * with encrypted underwriter collateral (see ../DEPLOYMENT.md). Env var overrides.
  */
 export const QUIETCOVER_ADDRESS = (

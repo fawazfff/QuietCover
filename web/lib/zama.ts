@@ -2,7 +2,7 @@
 /**
  * Live wiring for the deployed QuietCover contract on BSC testnet.
  * Only used when NEXT_PUBLIC_QUIETCOVER_ADDRESS is set. Everything here is
- * dynamically imported so demo mode never loads the FHE WASM bundle.
+ * dynamically imported so the landing page never loads the FHE WASM bundle.
  */
 import { CUSDC_MOCK, QUIETCOVER_ADDRESS, RPC_URL, USDC_MOCK } from "./config";
 import { erc7984Abi, quietCoverAbi, usdcMockAbi } from "./abi";
@@ -113,7 +113,7 @@ export async function decryptOwn(
 }
 
 /**
- * Self-fund a fresh judge wallet with confidential test tokens:
+ * Self-fund a fresh wallet with confidential test tokens:
  * mint free USDCMock, approve the wrapper, wrap into cUSDCMock.
  * Three plain transactions, no encryption needed for funding itself.
  */
@@ -176,4 +176,35 @@ export async function readEpochState(): Promise<EpochState> {
     } catch (e) { lastError = e; }
   }
   throw lastError;
+}
+
+/** Claim payout (triggered epoch) or collateral + premium share (safe epoch). */
+export async function claim(
+  kind: "claimPayout" | "claimSafe",
+  account: string,
+  onStatus: (s: string) => void,
+): Promise<string> {
+  const { publicClient, walletClient } = await clients(account);
+  onStatus("Waiting for wallet signature");
+  const hash = await walletClient.writeContract({
+    address: QUIETCOVER_ADDRESS as `0x${string}`, abi: quietCoverAbi, functionName: kind, args: [],
+  });
+  onStatus("Transaction sent, waiting for confirmation");
+  await publicClient.waitForTransactionReceipt({ hash });
+  return hash;
+}
+
+/** Public balances a normal app shows in the wallet row. cUSDCMock stays encrypted. */
+export async function readWalletBalances(account: string): Promise<{ tbnb: string; usdcMock: string }> {
+  const { createPublicClient, http, formatEther } = await import("viem");
+  const publicClient = createPublicClient({ chain: bscTestnetChain, transport: http(RPC_URL, { retryCount: 1, timeout: 10_000 }) });
+  const me = account as `0x${string}`;
+  const [wei, usdc] = await Promise.all([
+    publicClient.getBalance({ address: me }),
+    publicClient.readContract({ address: USDC_MOCK as `0x${string}`, abi: usdcMockAbi, functionName: "balanceOf", args: [me] }),
+  ]);
+  return {
+    tbnb: Number(formatEther(wei)).toLocaleString(undefined, { maximumFractionDigits: 4 }),
+    usdcMock: (Number(usdc as bigint) / 1e6).toLocaleString(),
+  };
 }

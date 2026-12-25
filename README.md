@@ -23,8 +23,8 @@ QuietCover is depeg insurance where every amount stays sealed. The public learns
 
 | What | Address / link |
 |---|---|
-| Judge instance (epoch Open, seeded with 10,000 encrypted collateral) | [`0x48A63AFDeBf90853735BE92a9D42634Fa181de99`](https://testnet.bscscan.com/address/0x48A63AFDeBf90853735BE92a9D42634Fa181de99) |
-| Judge instance deploy tx | [`0xe2502cbd…bf595`](https://testnet.bscscan.com/tx/0xe2502cbd5a21e4d15f1440f5cfe6e56d4bdc6b1b4047716709a2e986c46bf595) |
+| Live instance (epoch Open, seeded with 10,000 encrypted collateral) | [`0x48A63AFDeBf90853735BE92a9D42634Fa181de99`](https://testnet.bscscan.com/address/0x48A63AFDeBf90853735BE92a9D42634Fa181de99) |
+| Live instance deploy tx | [`0xe2502cbd…bf595`](https://testnet.bscscan.com/tx/0xe2502cbd5a21e4d15f1440f5cfe6e56d4bdc6b1b4047716709a2e986c46bf595) |
 | Seed underwrite tx (10,000 collateral, encrypted) | [`0xcdeb8ae6…bb75`](https://testnet.bscscan.com/tx/0xcdeb8ae6cace83f444adaae36289587fce1da78e6668b66aa92f3b07a9acbb75) |
 | Smoke-test instance (epoch settled, full lifecycle proven) | [`0x3b07b23321a79F9A52E6F885Dfcca3195ba765d5`](https://testnet.bscscan.com/address/0x3b07b23321a79F9A52E6F885Dfcca3195ba765d5) |
 | cUSDCMock (ERC-7984 confidential token, 6 decimals) | [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) |
@@ -70,7 +70,7 @@ collateral, compares the totals, computes payouts from encrypted cover, and spli
 all without seeing a single number. Remove FHE and you are back to public insurance that
 starts panics.
 
-![Judge demo: price crashes through the trigger, payout decrypts for the buyer only](docs/images/demo-desktop.png)
+![Pool tab: simulate a depeg, price falls through the trigger, simulated payout shows 400](docs/images/demo-desktop.png)
 
 ## Confidentiality: what is encrypted, who can decrypt, what is public
 
@@ -87,7 +87,7 @@ starts panics.
 | Wallet addresses that transacted | No | Everyone (amounts stay sealed) |
 | Aggregate totals on the safe path only | Revealed at safe settlement | Everyone (needed for pro-rata split; FHE has no encrypted division) |
 
-## Try it (judge flow)
+## Try it
 
 1. Open the web app and connect an injected wallet. It switches to BSC testnet (chain 97).
    A little tBNB for gas comes from the BNB Chain faucet.
@@ -97,10 +97,11 @@ starts panics.
    time-bounded cUSDCMock operator grant if needed, then the real transaction is sent.
 4. Decrypt your own cover/collateral with your wallet. Try it from a second wallet: denied.
 
-The home panel reads epoch phase and solvency live from the judge instance. The price chart is
-a clearly labelled simulated feed, and the Judge demo page is a labelled simulation running the
-exact contract maths so the crash moment can be seen on demand. No simulated result is
-presented as onchain.
+The app at `/app` works like a normal blockchain app: Cover, Underwrite, My position,
+Pool and Get test tokens tabs, wallet and network in the top bar. The Pool tab reads epoch
+phase and solvency live from the contract. The price chart is a clearly labelled simulated
+feed, and Simulate a depeg in the Pool tab is a preview running the exact contract maths so
+the crash moment can be seen on demand. No simulated result is presented as onchain.
 
 ![Buy cover flow](docs/images/buy-desktop.png)
 
@@ -137,7 +138,7 @@ npm run dev       # http://localhost:3000
 npm run build
 ```
 
-The judge instance address is the built-in default in `web/lib/config.ts`;
+The live instance address is the built-in default in `web/lib/config.ts`;
 `NEXT_PUBLIC_QUIETCOVER_ADDRESS` overrides it.
 
 ## Stack
@@ -161,7 +162,7 @@ relayer. Both are handled in this codebase.
 
 - Testnet prototype. Tokens are mocks with no value. Nothing here is audited.
 - One market, one epoch per contract instance. A fresh instance is one Ignition deploy.
-- The price feed is simulated and owner-set (`setDemoPrice`) so judges can see a depeg on
+- The price feed is simulated and owner-set (`setDemoPrice`) so a depeg can be previewed on
   demand. The trigger rule itself is enforced by the contract. Production needs a real oracle
   with a sustained-below-trigger rule.
 - The owner locks and settles the epoch. Production needs time-based phases and a
@@ -174,7 +175,7 @@ relayer. Both are handled in this codebase.
 
 ```text
 contracts/   QuietCover.sol, tests, Ignition deploy module, smoke/seed scripts
-web/         Next.js frontend (home market panel, buy, underwrite, judge demo, how it works)
+web/         Next.js frontend (landing, /app with Cover/Underwrite/My position/Pool/Get test tokens tabs, how it works)
 docs/        DEPLOYMENT.md (full tx record + gotchas), screenshots
 ```
 

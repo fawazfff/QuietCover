@@ -43,15 +43,15 @@ export default function HowItWorks() {
       <ul className="mt-3 list-disc space-y-2.5 pl-5 leading-[26px] text-muted">
         <li>Testnet prototype with mock tokens that have no value.</li>
         <li>One asset, one trigger, one epoch at a time.</li>
-        <li>The demo epoch uses a clearly labelled simulated price feed so judges can see a depeg on demand. The trigger rule itself is enforced by the contract. Production needs a real price oracle.</li>
+        <li>The price feed is simulated and clearly labelled, so a depeg can be previewed on demand in the Pool tab. The trigger rule itself is enforced by the contract. Production needs a real price oracle.</li>
         <li>Insurance is regulated. A real version needs an audit and legal review before it touches real money.</li>
       </ul>
 
       <div className="mt-10 flex flex-wrap gap-3">
-        <Link href="/demo" className="flex min-h-11 items-center rounded bg-accent px-5 text-sm font-semibold text-black">
-          Run the judge demo
+        <Link href="/app" className="flex min-h-11 items-center rounded-full bg-accent px-5 text-sm font-semibold text-black">
+          Launch app
         </Link>
-        <Link href="/buy" className="flex min-h-11 items-center rounded border border-hairline bg-surface px-5 text-sm font-medium">
+        <Link href="/app?tab=pool" className="flex min-h-11 items-center rounded-full border border-hairline bg-surface px-5 text-sm font-medium">
           Buy cover
         </Link>
       </div>
