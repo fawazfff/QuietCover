@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { EXPLORER, PREMIUM_RATE_BPS } from "@/lib/config";
+import { EXPLORER, MAX_AMOUNT, PREMIUM_RATE_BPS } from "@/lib/config";
 import { useWallet } from "@/lib/wallet";
 import { MaskedRow } from "./MarketPanel";
 
@@ -46,6 +46,7 @@ export default function FlowForm({ kind, onViewPosition }: { kind: Kind; onViewP
 
   const numeric = Number(amount.replace(/,/g, ""));
   const valid = Number.isFinite(numeric) && numeric > 0;
+  const overCap = Number.isFinite(numeric) && numeric > MAX_AMOUNT;
   const premium = valid ? (numeric * PREMIUM_RATE_BPS) / 10000 : 0;
   const wrongChain = !!address && chainId !== null && chainId !== 97;
 
@@ -53,7 +54,7 @@ export default function FlowForm({ kind, onViewPosition }: { kind: Kind; onViewP
     if (!address) { await connect(); return; }
     if (wrongChain) { await switchNetwork(); return; }
     if (!valid) { setError("Enter an amount above zero."); return; }
-    if (numeric > 1_000_000) { setError("Keep it under 1,000,000 test tokens for this epoch."); return; }
+    if (overCap) { setError("Maximum is 1,000,000 test tokens for this epoch. Lower the amount to continue."); return; }
     setError(""); setPhase("working"); setRevealed(null); setTxHash(null);
     try {
       const { submitSealed } = await import("@/lib/zama");
@@ -99,7 +100,7 @@ export default function FlowForm({ kind, onViewPosition }: { kind: Kind; onViewP
           <span>Balance: encrypted</span>
         </div>
         <div className="mt-2 flex items-center gap-3">
-          <input id={`amount-${kind}`} inputMode="decimal" value={amount}
+          <input id={`amount-${kind}`} inputMode="decimal" value={amount} aria-invalid={overCap}
             onChange={(e) => setAmount(e.target.value)}
             className="min-h-12 w-full min-w-0 bg-transparent font-mono text-[28px] font-medium outline-none" />
           <TokenPill symbol="cUSDCMock" />
@@ -112,6 +113,11 @@ export default function FlowForm({ kind, onViewPosition }: { kind: Kind; onViewP
             </button>
           ))}
         </div>
+        {overCap && (
+          <p role="alert" className="mt-2 text-sm text-trigger">
+            Maximum is 1,000,000 test tokens for this epoch. Lower the amount to continue.
+          </p>
+        )}
       </div>
 
       <dl className="mt-4 space-y-2.5 text-sm">
@@ -134,7 +140,7 @@ export default function FlowForm({ kind, onViewPosition }: { kind: Kind; onViewP
           <dd className="text-accent">Encrypted in your browser</dd></div>
       </dl>
 
-      <button onClick={submit} disabled={phase === "working" || connecting || switching}
+      <button onClick={submit} disabled={phase === "working" || connecting || switching || overCap}
         className="mt-5 min-h-12 w-full rounded-full bg-accent px-5 text-[15px] font-semibold text-black disabled:opacity-60">
         {cta}
       </button>

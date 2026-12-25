@@ -4,7 +4,7 @@
  * Only used when NEXT_PUBLIC_QUIETCOVER_ADDRESS is set. Everything here is
  * dynamically imported so the landing page never loads the FHE WASM bundle.
  */
-import { CUSDC_MOCK, QUIETCOVER_ADDRESS, RPC_URL, USDC_MOCK } from "./config";
+import { CUSDC_MOCK, QUIETCOVER_ADDRESS, RPC_URLS, USDC_MOCK } from "./config";
 import { erc7984Abi, quietCoverAbi, usdcMockAbi } from "./abi";
 import { injected } from "./wallet";
 
@@ -12,7 +12,7 @@ const bscTestnetChain = {
   id: 97,
   name: "BNB Smart Chain Testnet",
   nativeCurrency: { name: "Test BNB", symbol: "tBNB", decimals: 18 },
-  rpcUrls: { default: { http: [RPC_URL] } },
+  rpcUrls: { default: { http: RPC_URLS } },
   blockExplorers: { default: { name: "BscScan Testnet", url: "https://testnet.bscscan.com" } },
   testnet: true,
 } as const;
@@ -20,8 +20,8 @@ const bscTestnetChain = {
 async function clients(account: string) {
   const eth = injected();
   if (!eth) throw new Error("No browser wallet found.");
-  const { createPublicClient, createWalletClient, custom, http } = await import("viem");
-  const publicClient = createPublicClient({ chain: bscTestnetChain, transport: http(RPC_URL, { retryCount: 1, timeout: 15_000 }) });
+  const { createPublicClient, createWalletClient, custom, fallback, http } = await import("viem");
+  const publicClient = createPublicClient({ chain: bscTestnetChain, transport: fallback(RPC_URLS.map((u) => http(u, { retryCount: 0, timeout: 10_000 }))) });
   const walletClient = createWalletClient({
     account: account as `0x${string}`,
     chain: bscTestnetChain,
@@ -157,7 +157,7 @@ export async function readEpochState(): Promise<EpochState> {
   const { createPublicClient, http } = await import("viem");
   const contract = QUIETCOVER_ADDRESS as `0x${string}`;
   // Public RPCs rate-limit and occasionally drop; try fallbacks before giving up.
-  const rpcs = [RPC_URL, "https://data-seed-prebsc-1-s1.bnbchain.org:8545", "https://bsc-testnet.bnbchain.org"];
+  const rpcs = RPC_URLS;
   let lastError: unknown;
   for (const rpc of rpcs) {
     try {
@@ -196,8 +196,8 @@ export async function claim(
 
 /** Public balances a normal app shows in the wallet row. cUSDCMock stays encrypted. */
 export async function readWalletBalances(account: string): Promise<{ tbnb: string; usdcMock: string }> {
-  const { createPublicClient, http, formatEther } = await import("viem");
-  const publicClient = createPublicClient({ chain: bscTestnetChain, transport: http(RPC_URL, { retryCount: 1, timeout: 10_000 }) });
+  const { createPublicClient, fallback, http, formatEther } = await import("viem");
+  const publicClient = createPublicClient({ chain: bscTestnetChain, transport: fallback(RPC_URLS.map((u) => http(u, { retryCount: 0, timeout: 8_000 }))) });
   const me = account as `0x${string}`;
   const [wei, usdc] = await Promise.all([
     publicClient.getBalance({ address: me }),

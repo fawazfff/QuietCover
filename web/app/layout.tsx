@@ -8,6 +8,7 @@ import { WalletProvider } from "@/lib/wallet";
 export const metadata: Metadata = {
   title: "QuietCover — sealed depeg insurance",
   description: "Buy insurance against a stablecoin depeg without telling the market you are scared. Amounts stay encrypted with Zama FHE on BSC testnet.",
+  icons: { icon: "/favicon.ico" },
   openGraph: {
     url: "https://quietcover.vercel.app",
     title: "QuietCover — sealed depeg insurance",

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { EXPLORER } from "@/lib/config";
+import { EXPLORER, MAX_AMOUNT } from "@/lib/config";
 import { useWallet } from "@/lib/wallet";
 import { TokenPill } from "./FlowForm";
 
@@ -16,6 +16,7 @@ export default function SelfFund({ suggested = "10000" }: { suggested?: string }
 
   const numeric = Number(amount.replace(/,/g, ""));
   const valid = Number.isFinite(numeric) && numeric > 0;
+  const overCap = Number.isFinite(numeric) && numeric > MAX_AMOUNT;
   const wrongChain = !!address && chainId !== null && chainId !== 97;
 
   useEffect(() => {
@@ -30,7 +31,7 @@ export default function SelfFund({ suggested = "10000" }: { suggested?: string }
     if (!address) { await connect(); return; }
     if (wrongChain) { await switchNetwork(); return; }
     if (!valid) { setError("Enter an amount above zero."); return; }
-    if (numeric > 1_000_000) { setError("Keep it under 1,000,000 test tokens."); return; }
+    if (overCap) { setError("Maximum is 1,000,000 test tokens. Lower the amount to continue."); return; }
     setError(""); setHashes([]); setBusy(true);
     try {
       const { selfFund } = await import("@/lib/zama");
@@ -75,11 +76,16 @@ export default function SelfFund({ suggested = "10000" }: { suggested?: string }
       <div className="mt-4 rounded-2xl bg-muted-surface p-4">
         <label htmlFor="fund-amount" className="text-[13px] text-muted">Amount</label>
         <div className="mt-2 flex items-center gap-3">
-          <input id="fund-amount" inputMode="decimal" value={amount}
+          <input id="fund-amount" inputMode="decimal" value={amount} aria-invalid={overCap}
             onChange={(e) => setAmount(e.target.value)}
             className="min-h-12 w-full min-w-0 bg-transparent font-mono text-[28px] font-medium outline-none" />
           <TokenPill symbol="cUSDCMock" />
         </div>
+        {overCap && (
+          <p role="alert" className="mt-2 text-sm text-trigger">
+            Maximum is 1,000,000 test tokens. Lower the amount to continue.
+          </p>
+        )}
       </div>
 
       <ol className="mt-4 flex flex-wrap gap-2" aria-label="Funding steps">
@@ -90,7 +96,7 @@ export default function SelfFund({ suggested = "10000" }: { suggested?: string }
         ))}
       </ol>
 
-      <button onClick={fund} disabled={busy || connecting || switching}
+      <button onClick={fund} disabled={busy || connecting || switching || overCap}
         className="mt-5 min-h-12 w-full rounded-full bg-accent px-5 text-[15px] font-semibold text-black disabled:opacity-60">
         {connecting ? "Connecting…" : switching ? "Switching network…" : busy ? status || "Working…" : !address ? "Connect wallet" : wrongChain ? "Switch to BNB Chain Testnet" : "Mint and wrap test tokens"}
       </button>

@@ -1,6 +1,16 @@
 export const CHAIN_ID = 97;
 export const CHAIN_ID_HEX = "0x61";
 export const RPC_URL = "https://bsc-testnet-dataseed.bnbchain.org";
+/** Public BSC testnet RPCs, tried in order when one rate-limits or drops. */
+export const RPC_URLS = [
+  RPC_URL,
+  "https://data-seed-prebsc-1-s1.bnbchain.org:8545",
+  "https://data-seed-prebsc-2-s1.bnbchain.org:8545",
+  "https://bsc-testnet.bnbchain.org",
+  "https://bsc-testnet-rpc.publicnode.com",
+];
+/** Per-action cap for this testnet epoch, in whole test tokens. */
+export const MAX_AMOUNT = 1_000_000;
 export const EXPLORER = "https://testnet.bscscan.com";
 
 /**
