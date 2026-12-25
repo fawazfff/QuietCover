@@ -19,7 +19,7 @@ const phaseCopy = [
 ];
 
 export default function Position() {
-  const { address, chainId, connecting, connect } = useWallet();
+  const { address, chainId, connecting, switching, connect, switchNetwork, disconnect } = useWallet();
   const [phase, setPhase] = useState<number | null>(null);
   const [revealed, setRevealed] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
@@ -84,7 +84,13 @@ export default function Position() {
           {phase === null ? "Reading epoch…" : ["Epoch open", "Epoch locked", "Settled: triggered", "Settled: safe"][phase]}
         </span>
       </div>
-      {wrongChain && <p className="mt-3 text-sm text-trigger">Wrong network. Switch to BNB Chain Testnet (chain 97) to decrypt or claim.</p>}
+      {wrongChain && (
+        <p className="mt-3 rounded-xl bg-trigger/10 px-4 py-3 text-sm text-trigger">
+          Wrong network (chain {chainId}). Switch to BNB Chain Testnet (chain 97) to decrypt or claim.{" "}
+          <button onClick={switchNetwork} disabled={switching} className="font-semibold underline disabled:opacity-60">{switching ? "Switching…" : "Switch network"}</button>{" · "}
+          <button onClick={disconnect} className="font-semibold underline">Disconnect wallet</button>
+        </p>
+      )}
       <div className="mt-4 grid gap-2">
         {rows.map((row) => (
           <div key={row.key}>
@@ -102,6 +108,7 @@ export default function Position() {
         ))}
       </div>
 
+      <p className="mt-3 text-right"><button onClick={disconnect} className="text-sm font-medium text-muted underline hover:text-trigger">Disconnect wallet</button></p>
       {phase !== null && <p className="mt-4 rounded-xl bg-muted-surface px-4 py-3 text-sm leading-6 text-muted">{phaseCopy[phase]}</p>}
 
       {phase === 2 && (

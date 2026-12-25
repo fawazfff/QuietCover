@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ensureBscTestnet, BSC_TESTNET_PARAMS } from "./chain.ts";
+import { ensureBscTestnet, BSC_TESTNET_PARAMS, disconnectWallet, switchErrorMessage, unwrapWalletError } from "./chain.ts";
 
 const err = (code) => Object.assign(new Error(`code ${code}`), { code });
 
@@ -63,7 +63,8 @@ test("4902: adds BSC testnet with correct params, then verifies", async () => {
   const add = eth.calls.find((c) => c.method === "wallet_addEthereumChain");
   assert.deepEqual(add.params, [BSC_TESTNET_PARAMS]);
   assert.equal(add.params[0].nativeCurrency.symbol, "tBNB");
-  assert.match(add.params[0].rpcUrls[0], /binance\.org/);
+  assert.ok(add.params[0].rpcUrls.length >= 3, "multiple RPCs offered");
+  assert.match(add.params[0].rpcUrls[0], /bnbchain\.org/);
   assert.equal(add.params[0].blockExplorerUrls[0], "https://testnet.bscscan.com");
 });
 
@@ -80,4 +81,48 @@ test("-32002 pending request distinguished", async () => {
   const r = await ensureBscTestnet(eth);
   assert.equal(r.ok, false);
   assert.equal(r.reason, "pending");
+});
+
+test("-32603 unknown chain: falls back to add, then switch", async () => {
+  let switches = 0;
+  const eth = mockEth({
+    onSwitch: ({ setChain }) => { if (++switches === 1) throw err(-32603); setChain("0x61"); },
+    onAdd: () => null,
+  });
+  const r = await ensureBscTestnet(eth);
+  assert.deepEqual(r, { ok: true, chainId: 97 });
+  assert.ok(eth.calls.some((c) => c.method === "wallet_addEthereumChain"));
+});
+
+test("add fails (chain exists, different params): retry switch only succeeds", async () => {
+  let switches = 0;
+  const eth = mockEth({
+    onSwitch: ({ setChain }) => { if (++switches === 1) throw err(4902); setChain("0x61"); },
+    onAdd: () => { throw Object.assign(new Error("RPC mismatch"), { code: -32602 }); },
+  });
+  const r = await ensureBscTestnet(eth);
+  assert.deepEqual(r, { ok: true, chainId: 97 });
+});
+
+test("failure surfaces exact code and nested message", async () => {
+  const nested = { data: { originalError: { code: -32603, message: "Internal JSON-RPC error" } } };
+  assert.deepEqual(unwrapWalletError(nested), { code: -32603, message: "Internal JSON-RPC error" });
+  const eth = mockEth({
+    onSwitch: () => { throw nested; },
+    onAdd: () => { throw nested; },
+  });
+  const r = await ensureBscTestnet(eth);
+  assert.equal(r.ok, false);
+  assert.equal(r.code, -32603);
+  assert.match(r.message, /Internal JSON-RPC error/);
+  assert.match(switchErrorMessage(r.reason, r.code, r.message), /code -32603/);
+});
+
+test("disconnect revokes eth_accounts; unsupported wallet ignored", async () => {
+  const calls = [];
+  const ok = { request: async (a) => { calls.push(a); return null; } };
+  assert.equal(await disconnectWallet(ok), true);
+  assert.deepEqual(calls, [{ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] }]);
+  const no = { request: async () => { throw err(-32601); } };
+  assert.equal(await disconnectWallet(no), false);
 });

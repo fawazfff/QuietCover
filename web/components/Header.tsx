@@ -1,11 +1,13 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { useWallet, shortAddress } from "@/lib/wallet";
 
 export default function Header() {
   const path = usePathname();
-  const { address, chainId, connecting, switching, connect, switchNetwork, error } = useWallet();
+  const { address, chainId, connecting, switching, connect, switchNetwork, disconnect, error } = useWallet();
+  const [menu, setMenu] = useState(false);
   const wrongChain = !!address && chainId !== null && chainId !== 97;
   return (
     <header className="sticky top-0 z-20 border-b border-hairline bg-bg/95 backdrop-blur">
@@ -24,16 +26,35 @@ export default function Header() {
             <span aria-hidden="true" className={`h-2 w-2 rounded-full ${wrongChain ? "bg-trigger" : "bg-accent"}`} />
             {wrongChain ? `Chain ${chainId}` : "BNB Chain Testnet"}
           </span>
-          <button onClick={connect} disabled={connecting}
-            className="min-h-11 rounded-full bg-accent px-4 text-sm font-semibold text-black disabled:opacity-60">
-            {connecting ? "Connecting…" : address ? shortAddress(address) : "Connect wallet"}
-          </button>
+          {address ? (
+            <div className="relative">
+              <button onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu}
+                className="min-h-11 rounded-full bg-accent px-4 text-sm font-semibold text-black">
+                {shortAddress(address)} ▾
+              </button>
+              {menu && (
+                <div role="menu" className="absolute right-0 top-12 z-30 w-52 rounded-xl border border-hairline bg-surface p-2 shadow-lg">
+                  <p className="break-all px-2 py-1 font-mono text-[11px] text-muted">{address}</p>
+                  <button role="menuitem" onClick={async () => { setMenu(false); await disconnect(); }}
+                    className="min-h-11 w-full rounded-lg px-2 text-left text-sm font-semibold text-trigger hover:bg-muted-surface">
+                    Disconnect wallet
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <button onClick={connect} disabled={connecting}
+              className="min-h-11 rounded-full bg-accent px-4 text-sm font-semibold text-black disabled:opacity-60">
+              {connecting ? "Connecting…" : "Connect wallet"}
+            </button>
+          )}
         </div>
       </div>
       {wrongChain && (
         <p className="border-t border-hairline px-5 py-2 text-center text-sm text-trigger">
           Wrong network. QuietCover runs on BNB Chain Testnet (chain 97).{" "}
-          <button onClick={switchNetwork} disabled={switching} className="font-semibold underline disabled:opacity-60">{switching ? "Switching…" : "Switch network"}</button>
+          <button onClick={switchNetwork} disabled={switching} className="font-semibold underline disabled:opacity-60">{switching ? "Switching…" : "Switch network"}</button>{" · "}
+          <button onClick={disconnect} className="font-semibold underline">Disconnect wallet</button>
         </p>
       )}
       {error && <p role="alert" className="border-t border-hairline px-5 py-2 text-center text-sm text-trigger">{error}</p>}

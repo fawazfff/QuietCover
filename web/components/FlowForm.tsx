@@ -35,7 +35,7 @@ export function TokenPill({ symbol }: { symbol: string }) {
 
 export default function FlowForm({ kind, onViewPosition }: { kind: Kind; onViewPosition?: () => void }) {
   const c = copy[kind];
-  const { address, chainId, connecting, switching, connect, switchNetwork } = useWallet();
+  const { address, chainId, connecting, switching, connect, switchNetwork, disconnect } = useWallet();
   const [amount, setAmount] = useState(kind === "buy" ? "5000" : "10000");
   const [phase, setPhase] = useState<Phase>("idle");
   const [status, setStatus] = useState("");
@@ -120,6 +120,13 @@ export default function FlowForm({ kind, onViewPosition }: { kind: Kind; onViewP
         )}
       </div>
 
+      {wrongChain && (
+        <p className="mt-4 rounded-xl bg-trigger/10 px-4 py-3 text-sm text-trigger">
+          Wrong network (chain {chainId}). QuietCover runs on BNB Chain Testnet (chain 97).{" "}
+          <button onClick={switchNetwork} disabled={switching} className="font-semibold underline disabled:opacity-60">{switching ? "Switching…" : "Switch network"}</button>{" · "}
+          <button onClick={disconnect} className="font-semibold underline">Disconnect wallet</button>
+        </p>
+      )}
       <dl className="mt-4 space-y-2.5 text-sm">
         {kind === "buy" ? (
           <>

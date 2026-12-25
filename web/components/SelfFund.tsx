@@ -6,7 +6,7 @@ import { TokenPill } from "./FlowForm";
 
 /** Normal faucet flow: mint free USDCMock, approve, wrap to cUSDCMock. */
 export default function SelfFund({ suggested = "10000" }: { suggested?: string }) {
-  const { address, chainId, connecting, switching, connect, switchNetwork } = useWallet();
+  const { address, chainId, connecting, switching, connect, switchNetwork, disconnect } = useWallet();
   const [amount, setAmount] = useState(suggested);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -56,6 +56,13 @@ export default function SelfFund({ suggested = "10000" }: { suggested?: string }
         You also need a little tBNB for gas from the BNB Chain faucet. Test tokens only, no real value.
       </p>
 
+      {wrongChain && (
+        <p className="mt-4 rounded-xl bg-trigger/10 px-4 py-3 text-sm text-trigger">
+          Wrong network (chain {chainId}). QuietCover runs on BNB Chain Testnet (chain 97).{" "}
+          <button onClick={switchNetwork} disabled={switching} className="font-semibold underline disabled:opacity-60">{switching ? "Switching…" : "Switch network"}</button>{" · "}
+          <button onClick={disconnect} className="font-semibold underline">Disconnect wallet</button>
+        </p>
+      )}
       {address && (
         <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
           <div className="rounded-xl bg-muted-surface px-4 py-3">
