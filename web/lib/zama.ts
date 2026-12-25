@@ -6,7 +6,8 @@
  */
 import { CUSDC_MOCK, QUIETCOVER_ADDRESS, RPC_URLS, USDC_MOCK } from "./config";
 import { erc7984Abi, quietCoverAbi, usdcMockAbi } from "./abi";
-import { injected } from "./wallet";
+import { selectedEth, syncAddress } from "./wallet";
+import { authorizeAccount, ensureBscTestnet, switchErrorMessage, writeWithAuthorization } from "./chain";
 
 const bscTestnetChain = {
   id: 97,
@@ -17,8 +18,9 @@ const bscTestnetChain = {
   testnet: true,
 } as const;
 
-async function clients(account: string) {
-  const eth = injected();
+type Eth = { request: (a: { method: string; params?: unknown[] }) => Promise<unknown> };
+async function clients(account: string, eth?: Eth) {
+  eth = eth ?? (await selectedEth());
   if (!eth) throw new Error("No browser wallet found.");
   const { createPublicClient, createWalletClient, custom, fallback, http } = await import("viem");
   const publicClient = createPublicClient({ chain: bscTestnetChain, transport: fallback(RPC_URLS.map((u) => http(u, { retryCount: 0, timeout: 10_000 }))) });
@@ -30,8 +32,8 @@ async function clients(account: string) {
   return { publicClient, walletClient };
 }
 
-async function sdk(account: string) {
-  const { publicClient, walletClient } = await clients(account);
+async function sdk(account: string, eth?: Eth) {
+  const { publicClient, walletClient } = await clients(account, eth);
   const { ZamaSDK } = await import("@zama-fhe/sdk");
   const { web } = await import("@zama-fhe/sdk/web");
   const { createConfig } = await import("@zama-fhe/sdk/viem");
@@ -50,6 +52,22 @@ async function sdk(account: string) {
   return new ZamaSDK(config as never);
 }
 
+
+/**
+ * Authorize on the locked signing provider before touching the chain.
+ * Returns the account that provider actually authorized; UI is synced to
+ * it, so reads, encryption and writes all use the same sender.
+ */
+async function prepareAccount(expected: string): Promise<{ eth: Eth; account: string }> {
+  const eth = await selectedEth();
+  if (!eth) throw new Error("No browser wallet found.");
+  const { account } = await authorizeAccount(eth, expected);
+  syncAddress(account);
+  const chain = await ensureBscTestnet(eth);
+  if (!chain.ok) throw new Error(switchErrorMessage(chain.reason, chain.code, chain.message));
+  return { eth, account };
+}
+
 /** Encrypt an amount (6-decimal units) in the browser, then call buyCover/underwrite. */
 export async function submitSealed(
   kind: "buyCover" | "underwrite",
@@ -58,36 +76,46 @@ export async function submitSealed(
   onStatus: (s: string) => void,
 ): Promise<string> {
   const contract = QUIETCOVER_ADDRESS as `0x${string}`;
-  const { publicClient, walletClient } = await clients(account);
+  const { eth, account: me } = await prepareAccount(account);
+  const { publicClient } = await clients(me, eth);
 
   // The contract pulls cUSDCMock, so it needs a time-bounded operator grant first.
   const isOp = await publicClient.readContract({
     address: CUSDC_MOCK as `0x${string}`, abi: erc7984Abi, functionName: "isOperator",
-    args: [account as `0x${string}`, contract],
+    args: [me as `0x${string}`, contract],
   });
   if (!isOp) {
     onStatus("Approving QuietCover to pull your test tokens");
     const until = Math.floor(Date.now() / 1000) + 7 * 24 * 3600;
-    const opHash = await walletClient.writeContract({
-      address: CUSDC_MOCK as `0x${string}`, abi: erc7984Abi, functionName: "setOperator",
-      args: [contract, until],
-    });
+    const opHash = await writeWithAuthorization(eth, me, async (sender) => {
+      const { walletClient } = await clients(sender, eth);
+      return walletClient.writeContract({
+        address: CUSDC_MOCK as `0x${string}`, abi: erc7984Abi, functionName: "setOperator",
+        args: [contract, until],
+      });
+    }, syncAddress);
     await publicClient.waitForTransactionReceipt({ hash: opHash });
   }
 
   onStatus("Encrypting amount in your browser");
-  const zama = await sdk(account);
+  const zama = await sdk(me, eth);
   const { encryptedValues, inputProof } = await zama.encrypt({
     values: [{ value: amountUnits, type: "euint64" }],
     contractAddress: contract,
-    userAddress: account as `0x${string}`,
+    userAddress: me as `0x${string}`,
   });
 
   onStatus("Waiting for wallet signature");
-  const hash = await walletClient.writeContract({
-    address: contract, abi: quietCoverAbi, functionName: kind,
-    args: [encryptedValues[0] as `0x${string}`, inputProof as `0x${string}`],
-  });
+  const hash = await writeWithAuthorization(eth, me, async (sender) => {
+    if (sender.toLowerCase() !== me.toLowerCase()) {
+      throw new Error("Wallet account changed while encrypting. Tap the button again with the new account.");
+    }
+    const { walletClient } = await clients(sender, eth);
+    return walletClient.writeContract({
+      address: contract, abi: quietCoverAbi, functionName: kind,
+      args: [encryptedValues[0] as `0x${string}`, inputProof as `0x${string}`],
+    });
+  }, syncAddress);
   onStatus("Transaction sent, waiting for confirmation");
   await publicClient.waitForTransactionReceipt({ hash });
   return hash;
@@ -99,12 +127,13 @@ export async function decryptOwn(
   account: string,
 ): Promise<bigint> {
   const contract = QUIETCOVER_ADDRESS as `0x${string}`;
-  const { publicClient } = await clients(account);
+  const { eth, account: me } = await prepareAccount(account);
+  const { publicClient } = await clients(me, eth);
   const handle = await publicClient.readContract({
     address: contract, abi: quietCoverAbi, functionName: kind,
-    args: [account as `0x${string}`],
+    args: [me as `0x${string}`],
   });
-  const zama = await sdk(account);
+  const zama = await sdk(me, eth);
   const values = await zama.decryption.decryptValues([
     { encryptedValue: handle as `0x${string}`, contractAddress: contract },
   ]);
@@ -122,26 +151,31 @@ export async function selfFund(
   amountUnits: bigint,
   onStatus: (s: string) => void,
 ): Promise<string[]> {
-  const { publicClient, walletClient } = await clients(account);
-  const me = account as `0x${string}`;
+  const { eth, account: me } = await prepareAccount(account);
+  const { publicClient } = await clients(me, eth);
   const hashes: string[] = [];
+  const write = (build: (sender: `0x${string}`) => Parameters<Awaited<ReturnType<typeof clients>>["walletClient"]["writeContract"]>[0]) =>
+    writeWithAuthorization(eth, me, async (sender) => {
+      const { walletClient } = await clients(sender, eth);
+      return walletClient.writeContract(build(sender as `0x${string}`) as never);
+    }, syncAddress);
   const send = async (label: string, hash: `0x${string}`) => {
     onStatus(label);
     await publicClient.waitForTransactionReceipt({ hash });
     hashes.push(hash);
   };
-  await send("Minting free USDCMock test tokens", await walletClient.writeContract({
+  await send("Minting free USDCMock test tokens", await write((sender) => ({
     address: USDC_MOCK as `0x${string}`, abi: usdcMockAbi, functionName: "mint",
-    args: [me, amountUnits],
-  }));
-  await send("Approving the confidential wrapper", await walletClient.writeContract({
+    args: [sender, amountUnits],
+  })));
+  await send("Approving the confidential wrapper", await write(() => ({
     address: USDC_MOCK as `0x${string}`, abi: usdcMockAbi, functionName: "approve",
     args: [CUSDC_MOCK as `0x${string}`, amountUnits],
-  }));
-  await send("Wrapping into cUSDCMock, your balance becomes encrypted", await walletClient.writeContract({
+  })));
+  await send("Wrapping into cUSDCMock, your balance becomes encrypted", await write((sender) => ({
     address: CUSDC_MOCK as `0x${string}`, abi: erc7984Abi, functionName: "wrap",
-    args: [me, amountUnits],
-  }));
+    args: [sender, amountUnits],
+  })));
   return hashes;
 }
 
@@ -184,11 +218,15 @@ export async function claim(
   account: string,
   onStatus: (s: string) => void,
 ): Promise<string> {
-  const { publicClient, walletClient } = await clients(account);
+  const { eth, account: me } = await prepareAccount(account);
+  const { publicClient } = await clients(me, eth);
   onStatus("Waiting for wallet signature");
-  const hash = await walletClient.writeContract({
-    address: QUIETCOVER_ADDRESS as `0x${string}`, abi: quietCoverAbi, functionName: kind, args: [],
-  });
+  const hash = await writeWithAuthorization(eth, me, async (sender) => {
+    const { walletClient } = await clients(sender, eth);
+    return walletClient.writeContract({
+      address: QUIETCOVER_ADDRESS as `0x${string}`, abi: quietCoverAbi, functionName: kind, args: [],
+    });
+  }, syncAddress);
   onStatus("Transaction sent, waiting for confirmation");
   await publicClient.waitForTransactionReceipt({ hash });
   return hash;

@@ -126,3 +126,58 @@ test("disconnect revokes eth_accounts; unsupported wallet ignored", async () => 
   const no = { request: async () => { throw err(-32601); } };
   assert.equal(await disconnectWallet(no), false);
 });
+
+import { authorizeAccount, writeWithAuthorization, isUnauthorized } from "./chain.ts";
+
+function accountEth({ accounts = ["0xAAA"], chain = "0x61", failFirstWrite = false } = {}) {
+  const calls = [];
+  let writes = 0;
+  return {
+    calls,
+    request: async ({ method }) => {
+      calls.push(method);
+      if (method === "eth_requestAccounts") return accounts;
+      if (method === "eth_chainId") return chain;
+      if (method === "wallet_switchEthereumChain") { chain = "0x61"; return null; }
+      throw new Error(`unexpected ${method}`);
+    },
+    write: async (sender) => {
+      writes++;
+      if (failFirstWrite && writes === 1) throw err(4100);
+      return `hash-from-${sender}`;
+    },
+    writes: () => writes,
+  };
+}
+
+test("authorize returns provider account and flags UI mismatch", async () => {
+  const eth = accountEth({ accounts: ["0x4604"] });
+  const r = await authorizeAccount(eth, "0x6d16");
+  assert.equal(r.account, "0x4604");
+  assert.equal(r.changed, true);
+});
+
+test("write uses account authorized on selected provider, syncs UI", async () => {
+  const eth = accountEth({ accounts: ["0x4604"] });
+  let synced = null;
+  const hash = await writeWithAuthorization(eth, "0x6d16", eth.write, (a) => { synced = a; });
+  assert.equal(hash, "hash-from-0x4604");
+  assert.equal(synced, "0x4604");
+});
+
+test("4100 re-requests accounts and retries write once", async () => {
+  const eth = accountEth({ failFirstWrite: true });
+  const hash = await writeWithAuthorization(eth, "0xAAA", eth.write);
+  assert.equal(hash, "hash-from-0xAAA");
+  assert.equal(eth.writes(), 2);
+  assert.equal(eth.calls.filter((m) => m === "eth_requestAccounts").length, 2);
+});
+
+test("persistent 4100 gives clear reconnect message", async () => {
+  const eth = accountEth();
+  await assert.rejects(
+    writeWithAuthorization(eth, "0xAAA", async () => { throw err(4100); }),
+    /Disconnect, reconnect/,
+  );
+  assert.equal(isUnauthorized(Object.assign(new Error("The requested method and/or account has not been authorized by the user."), {})), true);
+});

@@ -158,3 +158,59 @@ export function switchErrorMessage(
     .join(": ");
   return detail ? `${base} (${detail})` : base;
 }
+
+/** 4100 = account/method not authorized on THIS provider. */
+export function isUnauthorized(e: unknown): boolean {
+  const { code, message } = unwrapWalletError(e);
+  return code === 4100 || /not been authorized|not authorized/i.test(message ?? "");
+}
+
+/**
+ * Authorize on the exact provider that will sign. eth_requestAccounts on a
+ * different extension than the one that connected is how writes end up
+ * "not authorized" with a sender the UI never showed.
+ */
+export async function authorizeAccount(
+  eth: EthProvider,
+  expected?: string | null,
+): Promise<{ account: string; changed: boolean }> {
+  const accounts = (await eth.request({ method: "eth_requestAccounts" })) as string[];
+  const account = accounts?.[0];
+  if (!account) throw new Error("Wallet returned no account. Unlock your wallet and try again.");
+  return { account, changed: !!expected && account.toLowerCase() !== expected.toLowerCase() };
+}
+
+/**
+ * Run a write with an account authorized on the signing provider, on
+ * chain 97. On 4100, re-request accounts once and retry once with the
+ * freshly authorized account (write callback rebuilds args for it).
+ */
+export async function writeWithAuthorization<T>(
+  eth: EthProvider,
+  expected: string | null,
+  write: (account: string) => Promise<T>,
+  onAccount?: (account: string) => void,
+): Promise<T> {
+  const prepare = async () => {
+    const { account } = await authorizeAccount(eth, expected);
+    onAccount?.(account);
+    const chain = await ensureBscTestnet(eth);
+    if (!chain.ok) throw new Error(switchErrorMessage(chain.reason, chain.code, chain.message));
+    return account;
+  };
+  try {
+    return await write(await prepare());
+  } catch (e) {
+    if (!isUnauthorized(e)) throw e;
+    try {
+      return await write(await prepare());
+    } catch (e2) {
+      if (isUnauthorized(e2)) {
+        throw new Error(
+          "This wallet account is not authorized for QuietCover on the selected wallet. Disconnect, reconnect, and approve the account in your wallet, then try again.",
+        );
+      }
+      throw e2;
+    }
+  }
+}

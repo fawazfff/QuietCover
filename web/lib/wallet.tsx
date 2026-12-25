@@ -21,9 +21,35 @@ type Eth = {
  * EIP-6963 discovery lets us prefer MetaMask explicitly.
  */
 let selectedProvider: Eth | undefined;
-export function injected(): Eth | undefined {
+let providerLocked = false;
+const announced = new Map<string, Eth>();
+let addressSync: ((a: string | null) => void) | undefined;
+/** zama.ts reports the account actually authorized on the signing provider. */
+export function syncAddress(a: string | null) { addressSync?.(a); }
+/**
+ * Discover EIP-6963 providers, prefer MetaMask, then LOCK the choice for
+ * the session. Connect, chain switch, viem and the Zama SDK must all sign
+ * through this one provider; swapping mid-session is how an account ends
+ * up unauthorized (4100) on the provider that actually sends the write.
+ */
+export async function selectedEth(): Promise<Eth | undefined> {
   if (typeof window === "undefined") return undefined;
-  return selectedProvider ?? (window as unknown as { ethereum?: Eth }).ethereum;
+  if (providerLocked && selectedProvider) return selectedProvider;
+  const onAnnounce = (e: Event) => {
+    const d = (e as CustomEvent).detail as { info?: { rdns?: string; uuid?: string }; provider?: Eth } | undefined;
+    if (d?.provider) announced.set(d.info?.rdns ?? d.info?.uuid ?? "unknown", d.provider);
+  };
+  window.addEventListener("eip6963:announceProvider", onAnnounce);
+  window.dispatchEvent(new Event("eip6963:requestProvider"));
+  await new Promise((r) => setTimeout(r, 300));
+  window.removeEventListener("eip6963:announceProvider", onAnnounce);
+  selectedProvider =
+    announced.get("io.metamask") ??
+    [...announced.values()].find((p) => p.isMetaMask) ??
+    [...announced.values()][0] ??
+    (window as unknown as { ethereum?: Eth }).ethereum;
+  if (selectedProvider) providerLocked = true;
+  return selectedProvider;
 }
 
 const DISCONNECTED_KEY = "quietcover-wallet-disconnected";
@@ -59,59 +85,46 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [connecting, setConnecting] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [, setProviderTick] = useState(0);
   const disconnectedRef = useRef(false);
 
   useEffect(() => {
     disconnectedRef.current = isDisconnected();
 
-    const onAnnounce = (e: Event) => {
-      const detail = (e as CustomEvent).detail as
-        | { info?: { rdns?: string }; provider?: Eth }
-        | undefined;
-      if (!detail?.provider) return;
-      if (detail.info?.rdns === "io.metamask" || detail.provider.isMetaMask) {
-        if (selectedProvider !== detail.provider) {
-          selectedProvider = detail.provider;
-          setProviderTick((t) => t + 1);
-        }
-      } else if (!selectedProvider) {
-        selectedProvider = detail.provider;
+    let eth: Eth | undefined;
+    let cleanup = () => {};
+    addressSync = (a) => { if (!disconnectedRef.current) { setAddress(a); setError(null); } };
+    selectedEth().then((found) => {
+      eth = found;
+      if (!eth) return;
+      if (!disconnectedRef.current) {
+        eth.request({ method: "eth_accounts" }).then((a) => {
+          const list = a as string[];
+          if (list?.[0] && !disconnectedRef.current) setAddress(list[0]);
+        }).catch(() => {});
       }
-    };
-    window.addEventListener("eip6963:announceProvider", onAnnounce);
-    window.dispatchEvent(new Event("eip6963:requestProvider"));
-
-    const eth = injected();
-    if (!eth) return () => window.removeEventListener("eip6963:announceProvider", onAnnounce);
-    if (!disconnectedRef.current) {
-      eth.request({ method: "eth_accounts" }).then((a) => {
-        const list = a as string[];
-        if (list?.[0] && !disconnectedRef.current) setAddress(list[0]);
-      }).catch(() => {});
-    }
-    readChainId(eth).then(setChainId);
-    const onAccounts = (...a: unknown[]) => {
-      if (disconnectedRef.current) return;
-      setAddress(((a[0] as string[])?.[0]) ?? null);
-      setError(null);
-    };
-    const onChain = (...a: unknown[]) => {
-      const next = parseInt(a[0] as string, 16);
-      setChainId(Number.isFinite(next) ? next : null);
-      if (next === 97) setError(null);
-    };
-    eth.on?.("accountsChanged", onAccounts);
-    eth.on?.("chainChanged", onChain);
-    return () => {
-      window.removeEventListener("eip6963:announceProvider", onAnnounce);
-      eth.removeListener?.("accountsChanged", onAccounts);
-      eth.removeListener?.("chainChanged", onChain);
-    };
+      readChainId(eth).then(setChainId);
+      const onAccounts = (...a: unknown[]) => {
+        if (disconnectedRef.current) return;
+        setAddress(((a[0] as string[])?.[0]) ?? null);
+        setError(null);
+      };
+      const onChain = (...a: unknown[]) => {
+        const next = parseInt(a[0] as string, 16);
+        setChainId(Number.isFinite(next) ? next : null);
+        if (next === 97) setError(null);
+      };
+      eth.on?.("accountsChanged", onAccounts);
+      eth.on?.("chainChanged", onChain);
+      cleanup = () => {
+        eth?.removeListener?.("accountsChanged", onAccounts);
+        eth?.removeListener?.("chainChanged", onChain);
+      };
+    });
+    return () => { addressSync = undefined; cleanup(); };
   }, []);
 
   const switchNetwork = useCallback(async () => {
-    const eth = injected();
+    const eth = await selectedEth();
     if (!eth) { setError("No browser wallet found. Install MetaMask or another injected wallet."); return false; }
     setSwitching(true);
     try {
@@ -125,7 +138,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const connect = useCallback(async () => {
-    const eth = injected();
+    const eth = await selectedEth();
     if (!eth) { setError("No browser wallet found. Install MetaMask or another injected wallet."); return null; }
     disconnectedRef.current = false;
     setDisconnectedFlag(false);
@@ -160,7 +173,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setDisconnectedFlag(true);
     setAddress(null);
     setError(null);
-    const eth = injected();
+    const eth = await selectedEth();
     if (eth) await disconnectWallet(eth);
   }, []);
 

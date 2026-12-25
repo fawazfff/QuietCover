@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EXPLORER, MAX_AMOUNT, PREMIUM_RATE_BPS } from "@/lib/config";
 import { useWallet } from "@/lib/wallet";
 import { MaskedRow } from "./MarketPanel";
@@ -43,6 +43,8 @@ export default function FlowForm({ kind, onViewPosition }: { kind: Kind; onViewP
   const [txHash, setTxHash] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<string | null>(null);
   const [decrypting, setDecrypting] = useState(false);
+
+  useEffect(() => { setRevealed(null); setTxHash(null); setError(""); setStatus(""); setPhase("idle"); }, [address]);
 
   const numeric = Number(amount.replace(/,/g, ""));
   const valid = Number.isFinite(numeric) && numeric > 0;

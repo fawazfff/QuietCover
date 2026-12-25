@@ -28,6 +28,9 @@ export default function Position() {
   const [txHash, setTxHash] = useState<string | null>(null);
   const wrongChain = !!address && chainId !== null && chainId !== 97;
 
+  // Account switch: never show the previous account's decrypted amounts.
+  useEffect(() => { setRevealed({}); setStatus(""); setError(""); setTxHash(null); }, [address]);
+
   useEffect(() => {
     let cancelled = false;
     import("@/lib/zama").then(({ readEpochState }) => readEpochState())
