@@ -38,3 +38,5 @@ The Pool tab reads epoch phase/solvency live from the contract (EPOCH OPEN
 until the owner locks; SOLVENT only after the onchain check publishes).
 The price chart is a labelled simulated feed. Simulate a depeg in the Pool
 tab is a preview with the exact contract maths; no result there is onchain.
+
+Logo: umbrella-padlock mark. Faucet help panel guides low-gas wallets to free tBNB.
