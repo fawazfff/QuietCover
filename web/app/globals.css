@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #0b0e11;
+  --color-surface: #12161c;
+  --color-muted-surface: #1e2329;
+  --color-ink: #ffffff;
+  --color-muted: #9aa4b2;
+  --color-hairline: #2b3139;
+  --color-accent: #f0b90b;
+  --color-solvent: #0ecb81;
+  --color-trigger: #f6465d;
+  --color-locked: #f0b90b;
+  --font-sans: Inter, "Geist Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+::selection { background: #f0b90b; color: #0b0e11; }
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

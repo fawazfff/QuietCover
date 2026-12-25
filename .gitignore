@@ -1,0 +1,21 @@
+# secrets
+.env
+*.env
+!.env.example
+**/.env
+**/*.env
+!**/.env.example
+
+# dependencies / build
+node_modules/
+.next/
+artifacts/
+cache/
+coverage/
+dist/
+*.tsbuildinfo
+
+# local only
+telegram-qr*.png
+*.log
+.DS_Store
