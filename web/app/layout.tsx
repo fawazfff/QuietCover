@@ -14,6 +14,7 @@ export const metadata: Metadata = {
     title: "QuietCover — sealed depeg insurance",
     description: "Buy depeg insurance without starting a panic. Cover, premium and payout encrypted with Zama FHE on BSC testnet.",
     type: "website",
+    images: [{ url: "/icon.svg", alt: "QuietCover umbrella and padlock logo" }],
   },
 };
 

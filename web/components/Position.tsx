@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { EXPLORER } from "@/lib/config";
 import { useWallet } from "@/lib/wallet";
+import FaucetPanel from "./FaucetPanel";
 import { MaskedRow } from "./MarketPanel";
 
 type Row = { key: "coverOf" | "collateralOf" | "payoutOf"; label: string; hint: string };
@@ -127,7 +128,7 @@ export default function Position() {
         </button>
       )}
       {status && !busy && <p aria-live="polite" className="mt-3 text-sm text-solvent">{status}</p>}
-      {error && <p role="alert" className="mt-3 text-sm text-trigger">{error}</p>}
+      {error && (error.includes("NEEDS_FAUCET") || /insufficient/i.test(error)) && address ? <FaucetPanel address={address} reason={error.replace("NEEDS_FAUCET: ", "")} /> : error ? <p role="alert" className="mt-3 text-sm text-trigger">{error}</p> : null}
       {txHash && (
         <p className="mt-2 text-sm">
           <a className="font-mono text-[13px] text-accent" target="_blank" rel="noreferrer" href={`${EXPLORER}/tx/${txHash}`}>

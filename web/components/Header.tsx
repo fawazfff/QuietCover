@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { useWallet, shortAddress } from "@/lib/wallet";
+import Logo from "./Logo";
 
 export default function Header() {
   const path = usePathname();
@@ -13,7 +14,7 @@ export default function Header() {
     <header className="sticky top-0 z-20 border-b border-hairline bg-bg/95 backdrop-blur">
       <div className="mx-auto flex min-h-16 max-w-[1200px] items-center gap-3 px-4 py-2 sm:px-5">
         <Link href="/" className="flex items-center gap-2.5 text-[16px] font-bold uppercase tracking-wide">
-          <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-lg bg-accent font-mono text-[14px] font-bold text-black">Q</span>
+          <Logo size={34} />
           <span className="hidden sm:inline">QuietCover</span>
         </Link>
         <nav className="ml-2 hidden items-center gap-1 text-sm md:flex" aria-label="Main">

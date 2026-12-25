@@ -65,6 +65,14 @@ async function prepareAccount(expected: string): Promise<{ eth: Eth; account: st
   syncAddress(account);
   const chain = await ensureBscTestnet(eth);
   if (!chain.ok) throw new Error(switchErrorMessage(chain.reason, chain.code, chain.message));
+  // Gas check before any write: nobody should meet a raw insufficient-funds
+  // or unauthorized error. The UI turns this message into a faucet panel.
+  const { createPublicClient, fallback, http } = await import("viem");
+  const pub = createPublicClient({ chain: bscTestnetChain, transport: fallback(RPC_URLS.map((u) => http(u, { retryCount: 0, timeout: 8_000 }))) });
+  const wei = await pub.getBalance({ address: account as `0x${string}` }).catch(() => null);
+  if (wei !== null && wei < BigInt("1000000000000000")) {
+    throw new Error("NEEDS_FAUCET: This wallet has too little tBNB for gas on BNB Chain Testnet. Claim free tBNB from a faucet below, then retry.");
+  }
   return { eth, account };
 }
 

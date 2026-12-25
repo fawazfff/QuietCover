@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { EXPLORER, MAX_AMOUNT, PREMIUM_RATE_BPS } from "@/lib/config";
 import { useWallet } from "@/lib/wallet";
+import FaucetPanel from "./FaucetPanel";
 import { MaskedRow } from "./MarketPanel";
 
 type Kind = "buy" | "underwrite";
@@ -43,6 +44,7 @@ export default function FlowForm({ kind, onViewPosition }: { kind: Kind; onViewP
   const [txHash, setTxHash] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<string | null>(null);
   const [decrypting, setDecrypting] = useState(false);
+  const [tbnb, setTbnb] = useState<number | null>(null);
 
   useEffect(() => { setRevealed(null); setTxHash(null); setError(""); setStatus(""); setPhase("idle"); }, [address]);
 
@@ -51,6 +53,13 @@ export default function FlowForm({ kind, onViewPosition }: { kind: Kind; onViewP
   const overCap = Number.isFinite(numeric) && numeric > MAX_AMOUNT;
   const premium = valid ? (numeric * PREMIUM_RATE_BPS) / 10000 : 0;
   const wrongChain = !!address && chainId !== null && chainId !== 97;
+  useEffect(() => {
+    if (!address || wrongChain) { setTbnb(null); return; }
+    let cancelled = false;
+    import("@/lib/zama").then(({ readWalletBalances }) => readWalletBalances(address))
+      .then((b) => { if (!cancelled) setTbnb(parseFloat(b.tbnb.replace(/,/g, ""))); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [address, wrongChain, txHash]);
 
   async function submit() {
     if (!address) { await connect(); return; }
@@ -149,12 +158,13 @@ export default function FlowForm({ kind, onViewPosition }: { kind: Kind; onViewP
           <dd className="text-accent">Encrypted in your browser</dd></div>
       </dl>
 
+      {address && !wrongChain && tbnb !== null && tbnb < 0.001 && <FaucetPanel address={address} />}
       <button onClick={submit} disabled={phase === "working" || connecting || switching || overCap}
         className="mt-5 min-h-12 w-full rounded-full bg-accent px-5 text-[15px] font-semibold text-black disabled:opacity-60">
         {cta}
       </button>
       {phase === "working" && <p aria-live="polite" className="mt-3 text-center text-sm text-muted">{status}</p>}
-      {error && <p role="alert" className="mt-3 text-sm text-trigger">{error}</p>}
+      {error && (error.includes("NEEDS_FAUCET") || /insufficient/i.test(error)) && address ? <FaucetPanel address={address} reason={error.replace("NEEDS_FAUCET: ", "")} /> : error ? <p role="alert" className="mt-3 text-sm text-trigger">{error}</p> : null}
       {!address && <p className="mt-3 text-center text-[13px] text-muted">New here? Connect, then grab free test tokens in the Get test tokens tab.</p>}
 
       {phase === "done" && (
