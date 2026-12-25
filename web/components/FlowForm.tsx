@@ -90,7 +90,7 @@ export default function FlowForm({ kind, onViewPosition }: { kind: Kind; onViewP
     <div className="rounded-2xl border border-hairline bg-surface p-5 sm:p-6">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">{c.title}</h2>
-        <span className="rounded-full bg-muted-surface px-3 py-1 font-mono text-xs text-muted">USDT/USD · $0.95 trigger</span>
+        <span className="rounded-full bg-muted-surface px-3 py-1 font-mono text-xs text-muted">Simulated stablecoin / USD · $0.95 trigger</span>
       </div>
 
       <div className="mt-5 rounded-2xl bg-muted-surface p-4">
