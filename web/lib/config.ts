@@ -5,7 +5,7 @@ export const EXPLORER = "https://testnet.bscscan.com";
 
 /**
  * Live instance on BSC testnet, deployed 25 Dec 2026, epoch Open and seeded
- * with encrypted underwriter collateral (see ../DEPLOYMENT.md). Env var overrides.
+ * with encrypted underwriter collateral (see docs/DEPLOYMENT.md in the repo root). Env var overrides.
  */
 export const QUIETCOVER_ADDRESS = (
   process.env.NEXT_PUBLIC_QUIETCOVER_ADDRESS ??

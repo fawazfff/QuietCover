@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { CHAIN_ID_HEX, RPC_URL } from "./config";
+import { ensureBscTestnet, readChainId, switchErrorMessage } from "./chain";
 
 type Eth = {
   request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
@@ -16,11 +16,14 @@ type WalletState = {
   address: string | null;
   chainId: number | null;
   connecting: boolean;
+  switching: boolean;
   error: string | null;
   connect: () => Promise<string | null>;
+  switchNetwork: () => Promise<boolean>;
 };
 const Ctx = createContext<WalletState>({
-  address: null, chainId: null, connecting: false, error: null, connect: async () => null,
+  address: null, chainId: null, connecting: false, switching: false, error: null,
+  connect: async () => null, switchNetwork: async () => false,
 });
 export const useWallet = () => useContext(Ctx);
 
@@ -28,6 +31,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [address, setAddress] = useState<string | null>(null);
   const [chainId, setChainId] = useState<number | null>(null);
   const [connecting, setConnecting] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -37,12 +41,32 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const list = a as string[];
       if (list?.[0]) setAddress(list[0]);
     }).catch(() => {});
-    eth.request({ method: "eth_chainId" }).then((c) => setChainId(parseInt(c as string, 16))).catch(() => {});
-    const onAccounts = (...a: unknown[]) => setAddress(((a[0] as string[])?.[0]) ?? null);
-    const onChain = (...a: unknown[]) => setChainId(parseInt(a[0] as string, 16));
+    readChainId(eth).then(setChainId);
+    const onAccounts = (...a: unknown[]) => {
+      setAddress(((a[0] as string[])?.[0]) ?? null);
+      setError(null);
+    };
+    const onChain = (...a: unknown[]) => {
+      const next = parseInt(a[0] as string, 16);
+      setChainId(Number.isFinite(next) ? next : null);
+      if (next === 97) setError(null);
+    };
     eth.on?.("accountsChanged", onAccounts);
     eth.on?.("chainChanged", onChain);
     return () => { eth.removeListener?.("accountsChanged", onAccounts); eth.removeListener?.("chainChanged", onChain); };
+  }, []);
+
+  const switchNetwork = useCallback(async () => {
+    const eth = injected();
+    if (!eth) { setError("No browser wallet found. Install MetaMask or another injected wallet."); return false; }
+    setSwitching(true);
+    try {
+      const result = await ensureBscTestnet(eth);
+      setChainId(result.chainId);
+      if (result.ok) { setError(null); return true; }
+      setError(switchErrorMessage(result.reason));
+      return false;
+    } finally { setSwitching(false); }
   }, []);
 
   const connect = useCallback(async () => {
@@ -53,27 +77,31 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const accounts = (await eth.request({ method: "eth_requestAccounts" })) as string[];
       const account = accounts?.[0] ?? null;
       setAddress(account);
-      try {
-        await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_ID_HEX }] });
-      } catch (e) {
-        const code = (e as { code?: number })?.code;
-        if (code === 4902) {
-          await eth.request({ method: "wallet_addEthereumChain", params: [{
-            chainId: CHAIN_ID_HEX, chainName: "BNB Smart Chain Testnet",
-            nativeCurrency: { name: "Test BNB", symbol: "tBNB", decimals: 18 },
-            rpcUrls: [RPC_URL], blockExplorerUrls: ["https://testnet.bscscan.com"],
-          }]});
-        } else throw e;
+      if (!account) {
+        setError("Wallet returned no account. Unlock your wallet and try again.");
+        return null;
       }
-      setChainId(97);
+      // Connected. A wrong network is not a failed connection: keep the
+      // address, try the switch, and leave a Switch network CTA if the
+      // user rejects it.
+      const result = await ensureBscTestnet(eth);
+      setChainId(result.chainId);
+      if (!result.ok) setError(switchErrorMessage(result.reason));
       return account;
-    } catch {
-      setError("Wallet connection was cancelled or failed. Nothing was signed.");
+    } catch (e) {
+      const code = (e as { code?: number })?.code;
+      if (code === 4001) setError("Connection rejected in your wallet. Nothing was signed.");
+      else if (code === -32002) setError("A wallet request is already open. Approve it in your wallet, then tap Connect again.");
+      else setError("Wallet connection failed. Nothing was signed.");
       return null;
     } finally { setConnecting(false); }
   }, []);
 
-  return <Ctx.Provider value={{ address, chainId, connecting, error, connect }}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={{ address, chainId, connecting, switching, error, connect, switchNetwork }}>
+      {children}
+    </Ctx.Provider>
+  );
 }
 
 export const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;

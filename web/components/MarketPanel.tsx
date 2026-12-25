@@ -65,14 +65,14 @@ export default function MarketPanel({
   return (
     <section aria-label="Pool" className="rounded-2xl border border-hairline bg-surface p-5 sm:p-6">
       <div className="flex items-baseline justify-between gap-4">
-        <span className="font-mono text-[13px] text-muted">USDT/USD · current epoch</span>
+        <span className="font-mono text-[13px] text-muted">Simulated stablecoin / USD · current epoch</span>
         <span className={`font-mono text-2xl font-semibold ${triggered ? "text-trigger" : "text-ink"}`}>
           ${price.toFixed(3)}
         </span>
       </div>
       <div className="mt-3"><Chart series={series} price={price} /></div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-y border-hairline py-4">
-        <span className="text-[13px] text-muted">Pool status, the only public aggregate</span>
+        <span className="text-[13px] text-muted">Pool status</span>
         <span className={`font-mono text-xl font-semibold tracking-[0.02em] ${status[1]}`}>{status[0]}</span>
       </div>
       <div className="mt-4 grid gap-2">

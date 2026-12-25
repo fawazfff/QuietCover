@@ -35,7 +35,7 @@ export function TokenPill({ symbol }: { symbol: string }) {
 
 export default function FlowForm({ kind, onViewPosition }: { kind: Kind; onViewPosition?: () => void }) {
   const c = copy[kind];
-  const { address, chainId, connecting, connect } = useWallet();
+  const { address, chainId, connecting, switching, connect, switchNetwork } = useWallet();
   const [amount, setAmount] = useState(kind === "buy" ? "5000" : "10000");
   const [phase, setPhase] = useState<Phase>("idle");
   const [status, setStatus] = useState("");
@@ -51,7 +51,7 @@ export default function FlowForm({ kind, onViewPosition }: { kind: Kind; onViewP
 
   async function submit() {
     if (!address) { await connect(); return; }
-    if (wrongChain) { await connect(); return; }
+    if (wrongChain) { await switchNetwork(); return; }
     if (!valid) { setError("Enter an amount above zero."); return; }
     if (numeric > 1_000_000) { setError("Keep it under 1,000,000 test tokens for this epoch."); return; }
     setError(""); setPhase("working"); setRevealed(null); setTxHash(null);
@@ -80,6 +80,7 @@ export default function FlowForm({ kind, onViewPosition }: { kind: Kind; onViewP
   }
 
   const cta = connecting ? "Connecting…"
+    : switching ? "Switching network…"
     : phase === "working" ? status || "Working…"
     : !address ? "Connect wallet"
     : wrongChain ? "Switch to BNB Chain Testnet"
@@ -133,7 +134,7 @@ export default function FlowForm({ kind, onViewPosition }: { kind: Kind; onViewP
           <dd className="text-accent">Encrypted in your browser</dd></div>
       </dl>
 
-      <button onClick={submit} disabled={phase === "working" || connecting}
+      <button onClick={submit} disabled={phase === "working" || connecting || switching}
         className="mt-5 min-h-12 w-full rounded-full bg-accent px-5 text-[15px] font-semibold text-black disabled:opacity-60">
         {cta}
       </button>

@@ -16,7 +16,7 @@ Date: 25 Dec 2026. Zero spend, testnet only (chain 97). **Deployed and live smok
 - Deploy tx: [`0xdaada0beb19f960e7d84806938a5965d750555cc68459321def36c66f233989d`](https://testnet.bscscan.com/tx/0xdaada0beb19f960e7d84806938a5965d750555cc68459321def36c66f233989d) (block 150524408, gasUsed 2,207,749)
 - Via Hardhat Ignition module `contracts/ignition/modules/QuietCover.ts`; deployment journal in `contracts/ignition/deployments/chain-97/`.
 - Constructor args: token cUSDCMock `0xbD875FBC6048461f703691793049Da082CeF9e78`, premium 100 bps (1%), trigger 9500 bps ($0.95). Verified onchain: owner = deployer, token/premium/trigger as above.
-- Note: this instance's epoch is now **SettledTriggered and claimed** (smoke test consumed it). The contract is one-epoch by design, so deploy a fresh instance for the judge demo/frontend. A redeploy costs ~0.00022 tBNB.
+- Note: this instance's epoch is now **SettledTriggered and claimed** (smoke test consumed it). The contract is one-epoch by design, so a fresh instance was deployed for the live frontend (see below). A redeploy costs ~0.00022 tBNB.
 
 ## Live smoke test (real Zama relayer/KMS, chain 97) — PASSED
 
@@ -59,18 +59,16 @@ BscScan page fetch was blocked (403), so the cUSDCMock ABI was confirmed onchain
 
 ## Remaining / next
 
-- Deploy a **fresh QuietCover instance** for the judge demo + frontend (this one is settled/claimed). Same Ignition module; record the new address here and in frontend config.
-- Wire frontend to the fresh address with `@zama-fhe/sdk`/`@fhevm/sdk` bscTestnet preset **plus the Sepolia keyVerification workaround above** — without it, encryption throws in the browser too.
-- Safe-settlement path (claimSafe + aggregate reveal) is proven in local mock tests only; live-prove it on the fresh demo instance only if the demo script needs it (triggered path is the demo moment and is now live-proven).
-- HackQuest registration, X thread, 3-minute video per HACKQUEST.md. Internal submit target 13 Jan 2027.
+- Safe-settlement path (claimSafe + aggregate reveal) is proven in local mock tests only; it has not been live-proven on chain 97 (the triggered path is live-proven above).
+- Production would need a real price oracle, time-based phases and a permissionless settle; the prototype price is simulated and owner-set, and the owner locks and settles.
 
-## Judge / frontend instance (fresh, epoch Open) — 25 Dec 2026
+## Live frontend instance (fresh, epoch Open) — 25 Dec 2026
 
-- **QuietCover (judge): `0x48A63AFDeBf90853735BE92a9D42634Fa181de99`**
+- **QuietCover (live): `0x48A63AFDeBf90853735BE92a9D42634Fa181de99`**
   https://testnet.bscscan.com/address/0x48A63AFDeBf90853735BE92a9D42634Fa181de99
 - Deploy tx: [`0xe2502cbd5a21e4d15f1440f5cfe6e56d4bdc6b1b4047716709a2e986c46bf595`](https://testnet.bscscan.com/tx/0xe2502cbd5a21e4d15f1440f5cfe6e56d4bdc6b1b4047716709a2e986c46bf595) (block 150525531, gasUsed 2,207,749). Ignition deployment id `chain-97-judge`, same module/params (cUSDCMock, 100 bps premium, 9500 trigger).
-- Seeded so judges buy against a backed pool (script `contracts/scripts/seed-judge.mjs`): deployer minted/wrapped 10,000 and posted **10,000 cUSDCMock encrypted collateral** (underwrite tx [`0xcdeb8ae6…bb75`](https://testnet.bscscan.com/tx/0xcdeb8ae6cace83f444adaae36289587fce1da78e6668b66aa92f3b07a9acbb75); collateral user-decrypted to exactly 10,000). Mint/approve/wrap/setOperator txs: `0xa28cb003…12b`, `0x9d84330b…c72`, `0x30c1598f…a65a7c`, `0xbfe6adf9…2303`.
-- State judges see: phase **Open (0)**, demoPriceBps 10000 ($1.00), solventKnown false (SOLVENT publishes only when owner locks the epoch). Frontend home reads this live and shows EPOCH OPEN, not a fake SOLVENT.
+- Seeded so visitors buy against a backed pool (script `contracts/scripts/seed-judge.mjs`): deployer minted/wrapped 10,000 and posted **10,000 cUSDCMock encrypted collateral** (underwrite tx [`0xcdeb8ae6…bb75`](https://testnet.bscscan.com/tx/0xcdeb8ae6cace83f444adaae36289587fce1da78e6668b66aa92f3b07a9acbb75); collateral user-decrypted to exactly 10,000). Mint/approve/wrap/setOperator txs: `0xa28cb003…12b`, `0x9d84330b…c72`, `0x30c1598f…a65a7c`, `0xbfe6adf9…2303`.
+- Public state: phase **Open (0)**, demoPriceBps 10000 ($1.00), solventKnown false (SOLVENT publishes only when owner locks the epoch). Frontend home reads this live and shows EPOCH OPEN, not a fake SOLVENT.
 - Deployer balance after deploy + seed: **0.0990920204 tBNB**.
-- Frontend (`web/`) defaults to this address in `lib/config.ts` (env var overrides). Judge flow: connect wallet (chain 97) → self-fund helper mints USDCMock, approves, wraps to cUSDCMock → buy cover / underwrite (amounts encrypted in browser, operator grant handled) → decrypt own amount. Demo page stays a labelled simulation.
+- Frontend (`web/`) defaults to this address in `lib/config.ts` (env var overrides). User flow: connect wallet (chain 97) → self-fund helper mints USDCMock, approves, wraps to cUSDCMock → buy cover / underwrite (amounts encrypted in browser, operator grant handled) → decrypt own amount. Demo page stays a labelled simulation.
 - Frontend SDK fixes applied: explicit Sepolia `keyVerification` in the bscTestnet chain config, whole-day decryption permits (SDK `durationDays`), RPC fallbacks for epoch-state reads.

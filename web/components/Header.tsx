@@ -5,7 +5,7 @@ import { useWallet, shortAddress } from "@/lib/wallet";
 
 export default function Header() {
   const path = usePathname();
-  const { address, chainId, connecting, connect, error } = useWallet();
+  const { address, chainId, connecting, switching, connect, switchNetwork, error } = useWallet();
   const wrongChain = !!address && chainId !== null && chainId !== 97;
   return (
     <header className="sticky top-0 z-20 border-b border-hairline bg-bg/95 backdrop-blur">
@@ -33,7 +33,7 @@ export default function Header() {
       {wrongChain && (
         <p className="border-t border-hairline px-5 py-2 text-center text-sm text-trigger">
           Wrong network. QuietCover runs on BNB Chain Testnet (chain 97).{" "}
-          <button onClick={connect} className="font-semibold underline">Switch network</button>
+          <button onClick={switchNetwork} disabled={switching} className="font-semibold underline disabled:opacity-60">{switching ? "Switching…" : "Switch network"}</button>
         </p>
       )}
       {error && <p role="alert" className="border-t border-hairline px-5 py-2 text-center text-sm text-trigger">{error}</p>}

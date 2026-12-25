@@ -37,7 +37,7 @@ function AppShell() {
         <div>
           <h1 className="text-[28px] font-semibold leading-9 tracking-tight">Sealed depeg cover</h1>
           <p className="mt-1 text-sm text-muted">
-            USDT/USD · pays below $0.95 · premium 1.0% · amounts encrypted with Zama FHE
+            Simulated stablecoin / USD · payout trigger $0.95 · premium 1.0% · amounts encrypted with Zama FHE
           </p>
         </div>
         <span className="rounded-full border border-hairline bg-surface px-3 py-1.5 font-mono text-xs text-muted">

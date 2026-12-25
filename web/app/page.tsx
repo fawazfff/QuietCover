@@ -14,7 +14,7 @@ export default function Home() {
       if (cancelled) return;
       if (s.phase === 0) {
         setSolvency("open");
-        setEpochNote("Epoch is open. SOLVENT is published when the epoch locks, checked on encrypted totals.");
+        setEpochNote("Epoch is open. The solvency result is published when the epoch locks, checked on encrypted totals.");
       } else if (s.solventKnown) {
         setSolvency(s.solvent ? "solvent" : "under");
         setEpochNote("Epoch locked. Solvency was checked on encrypted totals and published by the contract.");
@@ -35,8 +35,9 @@ export default function Home() {
             Buy depeg insurance without starting a panic.
           </h1>
           <p className="mt-5 text-base leading-[26px] text-muted">
-            A depeg is when a stablecoin that should be worth $1 falls below $1. Cover pays out
-            automatically if it trades below $0.95 for the epoch. Your cover amount, premium and
+            A depeg is when a stablecoin that should be worth $1 falls below $1. In this
+            prototype the price is simulated and set for the demo epoch. If the epoch settles
+            below $0.95, you claim your payout from My position. Your cover amount, premium and
             payout stay encrypted. The market only sees whether the pool is solvent.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
@@ -61,11 +62,11 @@ export default function Home() {
         <ol className="mt-6 grid gap-4 md:grid-cols-3">
           {[
             ["1. You buy cover quietly",
-             "You hold 10,000 USDT and worry it could fall to $0.80. You buy 10,000 of cover and pay a 1.0% premium, 100. Both amounts are encrypted in your browser. Nobody sees them, so nobody panics."],
+             "Say you hold 10,000 of a stablecoin and worry it could fall to $0.80. In the app you use cUSDCMock, a mock test token. You buy 10,000 of cover and pay a 1.0% premium, 100. Both amounts are encrypted in your browser. Nobody sees them, so nobody panics."],
             ["2. Underwriters lock collateral",
-             "Underwriters lock encrypted collateral and earn the premiums if nothing happens. The contract checks on encrypted totals that collateral covers every buyer, and publishes one word: SOLVENT."],
-            ["3. The price is the proof",
-             "If the stablecoin trades below $0.95 for the epoch, payouts are worked out on encrypted amounts and paid automatically. An 8% depeg on 5,000 of cover pays 400. Only you can decrypt your payout."],
+             "Underwriters lock encrypted collateral and earn the premiums if nothing happens. When the owner locks the epoch, the contract checks on encrypted totals that collateral covers every buyer and publishes the solvency result."],
+            ["3. Claim if it depegs",
+             "The demo price is simulated. The owner settles the epoch, and if it settles below $0.95 you claim your payout in My position. Payouts are worked out on encrypted amounts: an 8% depeg on 5,000 of cover pays 400 cUSDCMock. Only you can decrypt your payout."],
           ].map(([title, body]) => (
             <li key={title} className="rounded-2xl border border-hairline bg-surface p-6">
               <h3 className="font-semibold text-accent">{title}</h3>
@@ -86,10 +87,10 @@ export default function Home() {
               </tr>
             </thead>
             <tbody className="[&_td]:py-2.5 [&_tr]:border-b [&_tr]:border-hairline">
-              <tr><td className="pr-4">Price and $0.95 trigger</td><td>Your cover amount</td></tr>
-              <tr><td className="pr-4">Epoch timing</td><td>Your premium</td></tr>
-              <tr><td className="pr-4">SOLVENT, yes or no</td><td>Underwriter collateral</td></tr>
-              <tr><td className="pr-4">That a payout happened</td><td>Your payout amount</td></tr>
+              <tr><td className="pr-4">Simulated price and $0.95 trigger</td><td>Your cover amount</td></tr>
+              <tr><td className="pr-4">Epoch phase</td><td>Your premium</td></tr>
+              <tr><td className="pr-4">Solvency result at lock</td><td>Underwriter collateral</td></tr>
+              <tr><td className="pr-4">Wallet addresses that transacted</td><td>Your payout amount</td></tr>
             </tbody>
           </table>
         </div>
@@ -99,6 +100,8 @@ export default function Home() {
             <li>Testnet prototype. Tokens are Zama mocks with no value.</li>
             <li>One asset, one trigger, one epoch at a time.</li>
             <li>The price feed is simulated and labelled, so a depeg can be previewed on demand in the Pool tab. A production version needs a real price oracle.</li>
+            <li>The owner sets the simulated demo price and locks and settles the epoch in this prototype. A production version needs time-based phases and a permissionless settle.</li>
+            <li>Wallet addresses that buy, underwrite or claim are public, like any blockchain app. The amounts stay sealed.</li>
             <li>Insurance is regulated. This is a hackathon build, not a product you can buy cover from today.</li>
           </ul>
           <Link href="/how-it-works" className="mt-5 inline-block text-sm font-medium text-accent">

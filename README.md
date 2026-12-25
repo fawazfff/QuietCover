@@ -5,6 +5,11 @@
 Built for the BNB Chain Privacy Hackathon, Zama track (Confidential Onchain Finance).
 Live on BNB Smart Chain testnet (chain 97) with Zama Protocol FHE. Test tokens only, no real value.
 
+**Try it:** [Live app](https://quietcover.vercel.app) ·
+[X thread](https://x.com/fawaztechyt_/status/2136495800373113335) ·
+[YouTube demo](https://youtu.be/RpjQA17eJLA) ·
+[HackQuest project](https://www.hackquest.io/projects/QuietCover)
+
 ![QuietCover home: live market panel, masked amounts, epoch status](docs/images/home-desktop.png)
 
 ## The problem, in plain words
@@ -16,8 +21,8 @@ protecting itself, everyone learns how much it holds, and people start selling. 
 can help cause the crash it was bought for. Underwriters have the mirror problem: nobody wants
 to broadcast how much capital they have committed.
 
-QuietCover is depeg insurance where every amount stays sealed. The public learns one word:
-**SOLVENT**.
+QuietCover is depeg insurance where every amount stays sealed. When the epoch locks, the
+contract publishes the solvency result (**SOLVENT** or not), checked on encrypted totals.
 
 ## Live on BSC testnet
 
@@ -89,7 +94,7 @@ starts panics.
 
 ## Try it
 
-1. Open the web app and connect an injected wallet. It switches to BSC testnet (chain 97).
+1. Open the [live app](https://quietcover.vercel.app) and connect an injected wallet. It switches to BSC testnet (chain 97).
    A little tBNB for gas comes from the BNB Chain faucet.
 2. No test tokens? The self-fund helper mints free USDCMock, approves, and wraps it into
    cUSDCMock (encrypted balance).
@@ -150,8 +155,9 @@ The live instance address is the built-in default in `web/lib/config.ts`;
   OpenZeppelin confidential contracts package pins an older `@fhevm/solidity`)
 - Hardhat 3 + Ignition + viem for contracts and tests
 - Next.js 15, React 19, Tailwind 4, viem for the frontend
-- UI layout recreated from the free CoinDash Framer template, skinned in BNB Chain
-  yellow `#F0B90B` on black with Zama black-on-yellow buttons. No template code or assets used.
+- UI: v3 dApp shell (Cover / Underwrite / My position / Pool / Get test tokens tabs,
+  modelled on familiar swap-app layouts) in BNB Chain yellow `#F0B90B` on black with
+  Zama black-on-yellow buttons. No template code or assets used.
 
 Two chain-97 gotchas worth knowing (details in docs/DEPLOYMENT.md): Hardhat plugin helpers are
 dev-network only, so scripts use `@fhevm/sdk` directly; and chain 97 has no KMSGeneration

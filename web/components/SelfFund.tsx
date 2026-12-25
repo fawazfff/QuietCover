@@ -6,7 +6,7 @@ import { TokenPill } from "./FlowForm";
 
 /** Normal faucet flow: mint free USDCMock, approve, wrap to cUSDCMock. */
 export default function SelfFund({ suggested = "10000" }: { suggested?: string }) {
-  const { address, chainId, connecting, connect } = useWallet();
+  const { address, chainId, connecting, switching, connect, switchNetwork } = useWallet();
   const [amount, setAmount] = useState(suggested);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -27,7 +27,8 @@ export default function SelfFund({ suggested = "10000" }: { suggested?: string }
   }, [address, wrongChain, hashes]);
 
   async function fund() {
-    if (!address || wrongChain) { await connect(); return; }
+    if (!address) { await connect(); return; }
+    if (wrongChain) { await switchNetwork(); return; }
     if (!valid) { setError("Enter an amount above zero."); return; }
     if (numeric > 1_000_000) { setError("Keep it under 1,000,000 test tokens."); return; }
     setError(""); setHashes([]); setBusy(true);
@@ -89,9 +90,9 @@ export default function SelfFund({ suggested = "10000" }: { suggested?: string }
         ))}
       </ol>
 
-      <button onClick={fund} disabled={busy || connecting}
+      <button onClick={fund} disabled={busy || connecting || switching}
         className="mt-5 min-h-12 w-full rounded-full bg-accent px-5 text-[15px] font-semibold text-black disabled:opacity-60">
-        {connecting ? "Connecting…" : busy ? status || "Working…" : !address ? "Connect wallet" : wrongChain ? "Switch to BNB Chain Testnet" : "Mint and wrap test tokens"}
+        {connecting ? "Connecting…" : switching ? "Switching network…" : busy ? status || "Working…" : !address ? "Connect wallet" : wrongChain ? "Switch to BNB Chain Testnet" : "Mint and wrap test tokens"}
       </button>
       {status && !busy && <p aria-live="polite" className="mt-3 text-sm text-solvent">{status}</p>}
       {error && <p role="alert" className="mt-3 text-sm text-trigger">{error}</p>}

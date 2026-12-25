@@ -1,7 +1,7 @@
 # QuietCover web
 
 Frontend for QuietCover, sealed depeg insurance. BNB Privacy Hackathon, Zama track.
-Next.js + Tailwind, BNB/Zama yellow-on-black system, normal dApp shell modelled on Uniswap/PancakeSwap/Aave (see ../UI-REFERENCE-V3.md).
+Next.js + Tailwind, BNB/Zama yellow-on-black system, v3 dApp shell modelled on familiar swap-app layouts (Uniswap/PancakeSwap/Aave).
 
 ## Run
 
