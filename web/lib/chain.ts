@@ -129,6 +129,29 @@ export async function ensureBscTestnet(eth: EthProvider): Promise<EnsureChainRes
     : { ok: false, chainId: after, reason: "failed", ...last };
 }
 
+/**
+ * Auto-prompt the switch once when entering /app already authorized on a
+ * wrong chain. Manual Connect always prompts via connect(); a rejected
+ * auto-prompt must not loop, so callers mark the attempt and leave the
+ * Switch network button + clear error for the retry.
+ */
+export function shouldAutoSwitch(o: {
+  address: string | null;
+  chainId: number | null;
+  disconnected: boolean;
+  attempted: boolean;
+  pathname: string;
+}): boolean {
+  return (
+    !!o.address &&
+    o.chainId !== null &&
+    o.chainId !== CHAIN_ID &&
+    !o.disconnected &&
+    !o.attempted &&
+    o.pathname.startsWith("/app")
+  );
+}
+
 /** Best-effort permission revoke; many wallets don't support it. */
 export async function disconnectWallet(eth: EthProvider): Promise<boolean> {
   try {

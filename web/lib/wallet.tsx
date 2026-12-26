@@ -4,6 +4,7 @@ import {
   disconnectWallet,
   ensureBscTestnet,
   readChainId,
+  shouldAutoSwitch,
   switchErrorMessage,
   unwrapWalletError,
 } from "./chain";
@@ -86,6 +87,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const disconnectedRef = useRef(false);
+  const autoSwitchAttemptedRef = useRef(false);
 
   useEffect(() => {
     disconnectedRef.current = isDisconnected();
@@ -96,13 +98,41 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     selectedEth().then((found) => {
       eth = found;
       if (!eth) return;
+      const provider = eth;
       if (!disconnectedRef.current) {
-        eth.request({ method: "eth_accounts" }).then((a) => {
-          const list = a as string[];
-          if (list?.[0] && !disconnectedRef.current) setAddress(list[0]);
+        // Entering /app already authorized on a wrong chain (e.g. Ethereum
+        // 1 or BSC mainnet 56): prompt switch/add BSC testnet automatically,
+        // once. Rejection leaves a clear error + Switch network button.
+        Promise.all([
+          provider.request({ method: "eth_accounts" }).catch(() => []),
+          readChainId(provider),
+        ]).then(async ([a, chain]) => {
+          const account = (a as string[])?.[0] ?? null;
+          if (disconnectedRef.current) return;
+          if (account) setAddress(account);
+          setChainId(chain);
+          if (!shouldAutoSwitch({
+            address: account,
+            chainId: chain,
+            disconnected: disconnectedRef.current,
+            attempted: autoSwitchAttemptedRef.current,
+            pathname: window.location.pathname,
+          })) return;
+          autoSwitchAttemptedRef.current = true;
+          setSwitching(true);
+          try {
+            const result = await ensureBscTestnet(provider);
+            setChainId(result.chainId);
+            if (result.ok) setError(null);
+            else {
+              console.error("[QuietCover] auto network switch failed", result);
+              setError(switchErrorMessage(result.reason, result.code, result.message));
+            }
+          } finally { setSwitching(false); }
         }).catch(() => {});
+      } else {
+        readChainId(eth).then(setChainId);
       }
-      readChainId(eth).then(setChainId);
       const onAccounts = (...a: unknown[]) => {
         if (disconnectedRef.current) return;
         setAddress(((a[0] as string[])?.[0]) ?? null);

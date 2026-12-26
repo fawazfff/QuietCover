@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ensureBscTestnet, BSC_TESTNET_PARAMS, disconnectWallet, switchErrorMessage, unwrapWalletError } from "./chain.ts";
+import { ensureBscTestnet, BSC_TESTNET_PARAMS, disconnectWallet, shouldAutoSwitch, switchErrorMessage, unwrapWalletError } from "./chain.ts";
 
 const err = (code) => Object.assign(new Error(`code ${code}`), { code });
 
@@ -180,4 +180,31 @@ test("persistent 4100 gives clear reconnect message", async () => {
     /Disconnect, reconnect/,
   );
   assert.equal(isUnauthorized(Object.assign(new Error("The requested method and/or account has not been authorized by the user."), {})), true);
+});
+
+test("chain 56 (BSC mainnet): switch to 0x61 succeeds", async () => {
+  const eth = mockEth({ chain: "0x38" });
+  const r = await ensureBscTestnet(eth);
+  assert.deepEqual(r, { ok: true, chainId: 97 });
+});
+
+test("chain 56 rejection: clear rejected message, no add attempt", async () => {
+  const eth = mockEth({ chain: "0x38", onSwitch: () => { throw err(4001); } });
+  const r = await ensureBscTestnet(eth);
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, "rejected");
+  assert.equal(r.chainId, 56);
+  assert.equal(eth.calls.some((c) => c.method === "wallet_addEthereumChain"), false);
+  assert.match(switchErrorMessage(r.reason, r.code, r.message), /switch was rejected.*Switch network/);
+});
+
+test("shouldAutoSwitch: only /app entry, authorized, wrong chain, once", () => {
+  const base = { address: "0xAAA", chainId: 1, disconnected: false, attempted: false, pathname: "/app" };
+  assert.equal(shouldAutoSwitch(base), true);
+  assert.equal(shouldAutoSwitch({ ...base, chainId: 56 }), true);
+  assert.equal(shouldAutoSwitch({ ...base, chainId: 97 }), false);
+  assert.equal(shouldAutoSwitch({ ...base, address: null }), false);
+  assert.equal(shouldAutoSwitch({ ...base, disconnected: true }), false);
+  assert.equal(shouldAutoSwitch({ ...base, attempted: true }), false);
+  assert.equal(shouldAutoSwitch({ ...base, pathname: "/" }), false);
 });
